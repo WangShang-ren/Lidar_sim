@@ -14,3 +14,5 @@ third_party/
 dist/
 tools/lio_tune/state/
 tools/lio_tune/logs/
+bags/
+dist.zip

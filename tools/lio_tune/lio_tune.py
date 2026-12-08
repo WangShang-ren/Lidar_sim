@@ -47,6 +47,9 @@ POINT_SOURCE = ROOT / "envs" / "pointlio" / "src" / "small_point_lio" / "config"
 POINT_ACTIVE = ROOT / "envs" / "pointlio" / "install" / "small_point_lio" / "share" / "small_point_lio" / "config" / "mid360.yaml"
 POINT_SIM = ROOT / "envs" / "sim_tools" / "pointlio_sim" / "config" / "mid360_sim.yaml"
 
+LIDAR_IP = "192.168.1.137"
+HOST_IP = "192.168.1.50"
+
 REGISTRY = {
     "fastlio": {
         "label": "FAST-LIO",
@@ -97,6 +100,119 @@ def run_shell(cmd, timeout=10):
         text=True,
         timeout=timeout,
     )
+
+
+def _ros_shell(inner, timeout=10):
+    cmd = (
+        "set +u; "
+        "unset AMENT_CURRENT_PREFIX COLCON_CURRENT_PREFIX; "
+        "source /opt/ros/humble/setup.bash; "
+        f"source {ROOT}/scripts/setup_split.sh >/dev/null 2>&1; "
+        f"{inner}"
+    )
+    return run_shell(cmd, timeout=timeout)
+
+
+def detect_environment():
+    """Check network, lidar reachability, driver topics and lower-board serial."""
+    lines = []
+    ok = True
+
+    def good(text):
+        lines.append(f"[ OK ] {text}")
+
+    def bad(text):
+        nonlocal ok
+        ok = False
+        lines.append(f"[FAIL] {text}")
+
+    def warn(text):
+        lines.append(f"[WARN] {text}")
+
+    lines.append("=== 网络 ===")
+    ip_result = run_shell("ip -br addr", timeout=5)
+    ip_text = (ip_result.stdout or "") + (ip_result.stderr or "")
+    host_lines = [line for line in ip_text.splitlines() if HOST_IP in line]
+    usb_lines = [line for line in ip_text.splitlines() if "enx" in line]
+    if host_lines:
+        good(f"主机地址存在: {host_lines[0].strip()}")
+    else:
+        bad(f"没有主机地址 {HOST_IP}/24")
+    if usb_lines:
+        good(f"USB 网卡存在: {usb_lines[0].strip()}")
+    else:
+        warn("没有看到 enx 开头的 USB 网卡")
+
+    lines.append("")
+    lines.append("=== 雷达连通性 ===")
+    ping_result = run_shell(f"ping -c 3 -W 1 {LIDAR_IP}", timeout=8)
+    ping_text = (ping_result.stdout or "") + (ping_result.stderr or "")
+    if ping_result.returncode == 0:
+        good(f"ping {LIDAR_IP} 成功")
+    else:
+        bad(f"ping {LIDAR_IP} 失败")
+        tail = " | ".join(line.strip() for line in ping_text.splitlines()[-2:] if line.strip())
+        if tail:
+            lines.append(f"       {tail}")
+
+    neigh_result = run_shell(f"ip neigh show {LIDAR_IP}", timeout=3)
+    neigh_text = (neigh_result.stdout or "").strip()
+    if neigh_text:
+        lines.append(f"[INFO] ARP: {neigh_text}")
+
+    lines.append("")
+    lines.append("=== ROS 驱动和点云 ===")
+    topic_result = _ros_shell("ros2 topic list", timeout=12)
+    topics = set(topic_result.stdout.split()) if topic_result.stdout else set()
+    if "/livox/lidar" in topics:
+        good("/livox/lidar 存在")
+    else:
+        bad("/livox/lidar 不存在（驱动未启动或环境未加载）")
+    if "/livox/imu" in topics:
+        good("/livox/imu 存在")
+    else:
+        warn("/livox/imu 不存在")
+
+    if "/livox/lidar" in topics:
+        type_result = _ros_shell("ros2 topic type /livox/lidar", timeout=5)
+        lidar_type = (type_result.stdout or "").strip()
+        if lidar_type:
+            lines.append(f"[INFO] /livox/lidar 类型: {lidar_type}")
+        data_result = _ros_shell(
+            "timeout 4 ros2 topic echo /livox/lidar --once >/dev/null 2>&1", timeout=6
+        )
+        if data_result.returncode == 0:
+            good("/livox/lidar 有实际消息")
+        else:
+            bad("/livox/lidar 存在但没有收到消息")
+
+    proc_result = run_shell("pgrep -af '[/]livox_ros_drive'", timeout=3)
+    proc_text = (proc_result.stdout or "").strip()
+    if proc_text:
+        good(f"Livox 驱动进程: {proc_text.splitlines()[0]}")
+    else:
+        warn("没有看到 Livox 驱动进程")
+
+    lines.append("")
+    lines.append("=== 串口 / 下位机 ===")
+    if Path("/dev/ttyACM0").exists():
+        good("/dev/ttyACM0 存在")
+    else:
+        warn("/dev/ttyACM0 不存在（仅真机下位机需要）")
+
+    lines.append("")
+    lines.append("=== 结论 ===")
+    if ok:
+        lines.append("[ OK ] 雷达网络、驱动和点云链路基本正常")
+    else:
+        lines.append("[FAIL] 至少有一项关键检查失败，请按上面的 FAIL 排查")
+    return lines
+
+
+def environment_report():
+    for line in detect_environment():
+        print(line)
+    return ""
 
 
 def ros_env(workspace, inner):
@@ -462,9 +578,57 @@ def main():
 
     sub.add_parser("rollback")
 
+    p_record = sub.add_parser("record", help="录制 MID-360S 数据")
+    p_record.add_argument("--mode", choices=["dual", "custom", "pointcloud2"], default="dual")
+    p_record.add_argument("--duration")
+    p_record.add_argument("--note", default="")
+    p_record.add_argument("--out")
+    p_record.add_argument("--start-driver", action="store_true", help="自动启动驱动（默认）")
+    p_record.add_argument("--no-start-driver", action="store_true")
+
+    p_algo = sub.add_parser("algorithm", help="用 bag 运行对比算法")
+    p_algo.add_argument("algo", choices=["fastlio", "pointlio", "kiss", "glim"])
+    p_algo.add_argument("bag")
+    p_algo.add_argument("topic", nargs="?", default="/livox/lidar_pointcloud2")
+
+    sub.add_parser("algorithms", help="检查算法集成状态")
+    sub.add_parser("env", help="检查雷达 IP、驱动、点云和串口")
+
     args = parser.parse_args()
     if args.cmd is None:
         interactive()
+        return
+
+    if args.cmd == "record":
+        if args.mode == "dual":
+            cmd = [str(ROOT / "scripts" / "record_mid360s_dual.sh")]
+            if args.no_start_driver:
+                cmd.append("--no-start-driver")
+            else:
+                cmd.append("--start-driver")
+        else:
+            cmd = [str(ROOT / "scripts" / "record_mid360s.sh"),
+                   "--mode", args.mode,
+                   "--no-start-driver" if args.no_start_driver else "--start-driver"]
+        if args.duration:
+            cmd += ["--duration", args.duration]
+        if args.note:
+            cmd += ["--note", args.note]
+        if args.out:
+            cmd += ["--out", args.out]
+        sys.exit(subprocess.run(cmd).returncode)
+
+    if args.cmd == "algorithm":
+        cmd = [str(ROOT / "scripts" / "run_algorithm.sh"), args.algo, args.bag]
+        if args.algo in ("kiss", "glim"):
+            cmd.append(args.topic)
+        sys.exit(subprocess.run(cmd).returncode)
+
+    if args.cmd == "algorithms":
+        sys.exit(subprocess.run([str(ROOT / "scripts" / "check_algorithms.sh")]).returncode)
+
+    if args.cmd == "env":
+        environment_report()
         return
 
     if args.cmd == "list":

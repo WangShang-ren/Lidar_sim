@@ -303,3 +303,131 @@ git push origin master
 ```bash
 git remote set-url origin <你的仓库地址>
 ```
+
+
+---
+
+## 14. Nav2 有 cmd_vel 但 Gazebo 小车不动
+
+先判断是控制问题还是物理问题：
+
+```bash
+ros2 topic echo /cmd_vel --once
+ros2 topic echo /cmd_vel_sim --once
+gz model -m sentry --pose
+```
+
+如果 `/cmd_vel_sim` 有速度，但 Gazebo 的 pose 多次采样不变：
+
+```text
+不是 MPPI 参数问题
+是 Gazebo 中小车被物理卡住
+```
+
+再看：
+
+```bash
+gz topic -e /gazebo/rmul2026/physics/contacts
+ros2 run tf2_ros tf2_echo map base_link_fake
+```
+
+重点检查：
+
+```text
+地图在该位置是否 free
+Gazebo field STL 在该位置是否有墙体/台阶/斜坡
+地图和 world 是否存在局部偏差
+```
+
+2026 场地已经出现过：
+
+```text
+map 上显示可通行
+但 Gazebo 的 STL 在对应世界坐标有几何体
+Nav2 一直发速度，机器人原地不动
+```
+
+这种情况下调 MPPI、STVL 或 goal checker 都不会解决，必须修 world/map 对齐或更换点位。
+
+
+---
+
+## 15. 实时 KISS-ICP / GLIM / DLIO 的 RViz 一片黑
+
+先检查点云话题：
+
+```bash
+ros2 topic type /livox/lidar
+ros2 topic hz /livox/lidar
+```
+
+如果“启动雷达+RViz”启动的是：
+
+```text
+/livox/lidar
+```
+
+那么实时算法也必须使用：
+
+```text
+/livox/lidar
+```
+
+不要使用双录 bridge 的：
+
+```text
+/livox/lidar_pointcloud2
+```
+
+除非双录正在运行。
+
+LIO Tuner 现在会在实时模式下自动把默认话题切换为 `/livox/lidar`，并拒绝启动非 `sensor_msgs/msg/PointCloud2` 的话题。
+
+KISS-ICP 使用自己的 RViz 配置：
+
+```text
+kiss_icp.rviz
+```
+
+GLIM 使用：
+
+```text
+glim_ros.rviz
+```
+
+如果 RViz 黑屏但 `/livox/lidar` 有数据，先区分你看的是哪个窗口：
+
+```text
+“启动雷达+RViz”窗口:
+  固定坐标系 world
+  显示 /livox/lidar 原始点云
+
+KISS-ICP 窗口:
+  固定坐标系 odom_lidar
+  显示 kiss/frame、kiss/local_map、kiss/odometry
+
+GLIM 窗口:
+  固定坐标系 map
+  显示 /glim_ros/points、/glim_ros/map、/glim_ros/odometry
+```
+
+KISS/GLIM 的 RViz 不是原始点云查看器。  
+如果算法还没收到第一帧，或者机器人没有运动，窗口可能是黑的，这是正常的。
+
+检查：
+
+```bash
+ros2 topic type /livox/lidar
+ros2 topic hz /livox/lidar
+ros2 topic echo /livox/lidar --once
+ros2 run tf2_ros tf2_echo odom_lidar livox_frame
+ros2 run tf2_ros tf2_echo map odom
+```
+
+另外 GLIM 配置已关闭：
+
+```text
+publish_imu2lidar: false
+```
+
+因为 IMU 和 LiDAR 当前共用 `livox_frame`，再发布 `livox_frame -> livox_frame` 会产生 TF_SELF_TRANSFORM。

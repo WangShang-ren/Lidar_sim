@@ -53,12 +53,18 @@ echo "=== rm_sim install tree ==="
 if [[ -f "$ROOT/scripts/setup_split.sh" ]]; then
   set +u
   source "$ROOT/scripts/setup_split.sh" 2>/dev/null
-  for pkg in fast_lio small_point_lio livox_ros_driver2 nav_bringup cod_bringup cod_serial_ul26 pcd2pgm pointcloud_to_laserscan; do
+  for pkg in fast_lio small_point_lio livox_ros_driver2 livox_bridge nav_bringup cod_bringup cod_serial_ul26 pcd2pgm pointcloud_to_laserscan; do
     if ros2 pkg prefix "$pkg" >/dev/null 2>&1; then ok "workspace package: $pkg"; else bad "workspace package missing: $pkg"; fi
   done
 else
   bad "scripts/setup_split.sh missing"
 fi
+
+echo
+echo "=== optional algorithms ==="
+if ros2 pkg prefix kiss_icp >/dev/null 2>&1; then ok "algorithm: kiss_icp"; else warn "kiss_icp not built; run scripts/build_kiss_icp.sh"; fi
+if ros2 pkg prefix direct_lidar_inertial_odometry >/dev/null 2>&1; then ok "algorithm: DLIO"; else warn "DLIO not built; run scripts/build_dlio.sh"; fi
+if ros2 pkg prefix glim_ros >/dev/null 2>&1; then ok "algorithm: glim_ros"; else warn "glim_ros not built; run scripts/build_glim.sh"; fi
 
 echo
 echo "=== hardware (optional) ==="

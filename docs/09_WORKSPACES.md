@@ -10,7 +10,9 @@ rm_sim/
 │   ├── pointlio/        # Point-LIO 算法
 │   ├── sim_tools/       # Gazebo、world、maps、pcd2pgm、small_gicp、定位
 │   ├── nav_2026/        # Nav2 launch/params/plugins
-│   └── rqt_ui/          # rqt_lio_tune 构建环境
+│   ├── rqt_ui/          # rqt_lio_tune 构建环境
+│   ├── kiss_icp/        # KISS-ICP 对比工作区
+│   └── glim/            # GLIM 对比工作区
 ├── third_party/
 ├── scripts/
 └── docs/
@@ -22,12 +24,14 @@ rm_sim/
 
 | 环境 | 主要包 | 依赖 |
 |---|---|---|
-| `livox_mid360s` | `livox_ros_driver2` | Livox SDK2 |
+| `livox_mid360s` | `livox_ros_driver2`、`livox_bridge` | Livox SDK2 |
 | `fastlio` | `fast_lio` | `livox_ros_driver2` 消息 |
 | `pointlio` | `small_point_lio` | `livox_ros_driver2` 消息 |
 | `sim_tools` | `pb_rm_simulation`、`ros2_livox_simulation`、`pcd2pgm`、`ndt_omp_ros2`、`small_gicp_relocalization`、`lidar_localization_ros2`、`patchworkpp` | livox 消息、PCL、Gazebo |
 | `nav_2026` | `nav_bringup`、`cod_bringup`、Nav2 插件、`pointcloud_to_laserscan`、`fake_vel_transform`、`cpp_lidar_filter` | Nav2、sim_tools、LIO 输出 |
 | `rqt_ui` | `rqt_lio_tune` | rqt_gui_py、python_qt_binding、PyQt5 |
+| `kiss_icp` | `kiss_icp` | ROS 2、PCL、Sophus |
+| `glim` | `glim`、`glim_ros` | GTSAM、gtsam_points、Boost、OpenMP |
 
 ## source 顺序
 
@@ -39,6 +43,9 @@ source envs/pointlio/install/setup.bash
 source envs/sim_tools/install/setup.bash
 source envs/nav_2026/install/setup.bash
 source envs/rqt_ui/install/setup.bash
+# 可选
+source envs/kiss_icp/install/setup.bash
+source envs/glim/install/setup.bash
 ```
 
 或者：

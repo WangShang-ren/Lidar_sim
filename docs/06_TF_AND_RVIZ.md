@@ -22,7 +22,7 @@ Fixed Frame: No tf data. Frame [livox_frame] does not exist
 
 ### 修复方式
 
-在 `code/livox_ws/livox_rviz.launch.py` 中增加静态 TF：
+在 `envs/livox_mid360s/livox_rviz.launch.py` 中增加静态 TF：
 
 ```text
 world -> livox_frame
@@ -94,7 +94,7 @@ ros2 run tf2_ros tf2_echo world livox_frame
 
 ## 2\. RViz 中订阅 PointCloud2
 
-`code/livox_ws/livox_pointcloud.rviz` 已经显式配置：
+`envs/livox_mid360s/livox_pointcloud.rviz` 已经显式配置：
 
 ```text
 Fixed Frame: world

@@ -256,3 +256,168 @@ scripts/run_lio_tune_gui.sh
 6. 需要撤销时点“回滚”
 
 工具只重启 LIO，不会重启 Gazebo、雷达驱动或 Nav2。
+
+## 11. 实时运行 KISS-ICP / GLIM / DLIO
+
+顶部的“LIO 调参”只包含 FAST-LIO / Point-LIO 的 YAML 调参项，所以仍然只有三种配置。
+
+KISS-ICP / GLIM 在下面的“对比算法”里：
+
+```text
+对比算法: KISS-ICP / GLIM / DLIO
+bag: 留空或填 -
+点云话题: /livox/lidar
+```
+
+先启动雷达：
+
+```text
+启动雷达+RViz
+```
+
+再运行实时算法。
+
+实时模式如果点云话题仍是：
+
+```text
+/livox/lidar_pointcloud2
+```
+
+LIO Tuner 会自动改成：
+
+```text
+/livox/lidar
+```
+
+因为“启动雷达+RViz”发布的是 `/livox/lidar`。  
+如果话题类型不是 `sensor_msgs/msg/PointCloud2`，脚本会直接报错，不会打开一个黑屏 RViz。
+
+KISS-ICP 会打开自己的 RViz。  
+GLIM 会打开 GLIM 的 RViz 配置。  
+DLIO 会打开 DLIO 的 RViz 配置。
+
+注意：
+
+```text
+实时模式需要 /livox/lidar 是 PointCloud2
+KISS/GLIM/DLIO 不读取 CustomMsg
+```
+
+## 12. 环境检测 / 有没有雷达
+
+GUI 里新增按钮：
+
+```text
+检测雷达/环境
+```
+
+数据录制区还新增了：
+
+```text
+录制时看 RViz
+```
+
+勾选后，使用“录制双数据”时会在录制过程中自动打开：
+
+```text
+RViz + livox_pointcloud2.rviz
+```
+
+预览话题：
+
+```text
+/livox/lidar_pointcloud2
+```
+
+注意：
+
+```text
+“启动雷达+RViz” 会启动 PointCloud2 驱动，不能和 CustomMsg 双录同时使用
+录制时看 RViz 请用“录制双数据 + 录制时看 RViz”
+```
+
+点击后会在日志区输出：
+
+```text
+主机是否有 192.168.1.50
+是否有 enx USB 网卡
+能否 ping 192.168.1.137
+/livox/lidar 是否存在
+/livox/lidar 类型
+/livox/lidar 是否真的收到消息
+是否有 Livox 驱动进程
+/dev/ttyACM0 是否存在
+```
+
+CLI：
+
+```bash
+scripts/run_lio_tune.sh env
+```
+
+等价于：
+
+```bash
+python3 tools/lio_tune/lio_tune.py env
+```
+
+## 12. 手工 IP / 雷达检查命令
+
+```bash
+# 1. 看主机 IP 和 USB 网卡
+ip -br addr
+
+# 2. 看雷达是否能 ping 通
+ping -c 3 192.168.1.137
+
+# 3. 看 ARP 邻居
+ip neigh show 192.168.1.137
+
+# 4. 看 Livox 话题是否存在
+ros2 topic list | grep -E 'livox/lidar|livox/imu'
+
+# 5. 看类型
+ros2 topic type /livox/lidar
+
+# 6. 看是否真的有数据
+ros2 topic hz /livox/lidar
+ros2 topic hz /livox/imu
+
+# 7. 看驱动进程
+pgrep -af '[/]livox_ros_drive'
+```
+
+判断顺序：
+
+```text
+192.168.1.50/24  -> ping 192.168.1.137
+-> /livox/lidar 存在
+-> /livox/lidar 有消息
+-> /livox/imu 有消息
+```
+
+注意：
+
+```text
+ping 通只说明网络通，不代表驱动和点云正常
+/livox/lidar 存在也不代表有数据
+必须看到 ros2 topic hz 有频率才算真正出点云
+```
+
+## 13. CLI 录制和算法命令
+
+```bash
+# 双录
+scripts/run_lio_tune.sh record --mode dual --duration 120 --note "field loop"
+
+# 单录
+scripts/run_lio_tune.sh record --mode custom --start-driver --note "FAST-LIO"
+scripts/run_lio_tune.sh record --mode pointcloud2 --start-driver --note "KISS/GLIM"
+
+# 查看算法
+scripts/run_lio_tune.sh algorithms
+
+# 回放 bag 跑算法
+scripts/run_lio_tune.sh algorithm kiss bags/pc2_bag /livox/lidar_pointcloud2
+scripts/run_lio_tune.sh algorithm glim bags/pc2_bag /livox/lidar_pointcloud2
+```

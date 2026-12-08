@@ -55,6 +55,9 @@ sudo apt install -y \
   libpcl-dev \
   libeigen3-dev \
   libboost-all-dev \
+  libboost-serialization-dev \
+  libopencv-dev \
+  libspdlog-dev \
   libapr1-dev \
   libyaml-cpp-dev \
   libusb-1.0-0-dev \

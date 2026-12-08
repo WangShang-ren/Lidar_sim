@@ -16,6 +16,8 @@ tar -C "$ROOT" \
   --exclude='./third_party' \
   --exclude='./.git' \
   --exclude='./dist' \
+  --exclude='./dist.zip' \
+  --exclude='./bags' \
   --exclude='./.easyview' \
   --exclude='*/__pycache__' \
   --exclude='*.pyc' \
@@ -27,6 +29,7 @@ echo "Creating source bundle..."
 tar -C "$ROOT" \
   --exclude='*/build' \
   --exclude='*/install' \
+  --exclude='third_party/*_install' \
   --exclude='*/log' \
   --exclude='*/logs' \
   --exclude='*/.git' \

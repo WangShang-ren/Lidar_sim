@@ -217,6 +217,15 @@ cd /home/robot/static/Mtools/rm_sim
 scripts/build_all.sh
 ```
 
+如果需要算法对比环境，再编译 DLIO / KISS-ICP / GLIM：
+
+```bash
+scripts/build_algorithms.sh
+scripts/check_algorithms.sh
+```
+
+GLIM 会在 third_party 下本地构建 GTSAM 和 gtsam_points，不需要 sudo。
+
 编译顺序：
 
 ```text

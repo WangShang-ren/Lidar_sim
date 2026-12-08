@@ -34,9 +34,9 @@ livox_ws : 约 70 个
 从仓库根目录按顺序读：
 
 1. `README.md`
-2. `docs/TF_AND_RVIZ.md`
-3. `docs/CHANGES.md`
-4. `docs/SLAM_QA.md`
+2. `docs/06_TF_AND_RVIZ.md`
+3. `docs/16_CHANGES.md`
+4. `docs/10_SLAM_QA.md`
 
 这些文档解释：
 
@@ -52,9 +52,9 @@ TF 关系
 这些脚本是“总控”，负责按顺序启动节点：
 
 ```text
-code/sim2026/run_sim_2026.sh
-code/cod26_sim/run_cod26_sim.sh
-code/livox_ws/run_mid360s_rviz.sh
+envs/sim_tools/sim2026/run_sim_2026.sh
+envs/sim_tools/pointlio_sim/run_cod26_sim.sh
+envs/livox_mid360s/run_mid360s_rviz.sh
 ```
 
 重点看：
@@ -72,10 +72,10 @@ source 了哪些工作区
 launch 文件不是普通配置，它决定节点和话题：
 
 ```text
-code/sim2026/launch/gazebo_rmul2026_cod.launch.py
-code/sim2026/launch/sim_lio_only_2026.launch.py
-code/cod26_sim/launch/gazebo_rmul2026.launch.py
-code/livox_ws/livox_rviz.launch.py
+envs/sim_tools/sim2026/launch/gazebo_rmul2026_cod.launch.py
+envs/sim_tools/sim2026/launch/sim_lio_only_2026.launch.py
+envs/sim_tools/pointlio_sim/launch/gazebo_rmul2026.launch.py
+envs/livox_mid360s/livox_rviz.launch.py
 ```
 
 重点看：
@@ -95,10 +95,10 @@ arguments=...
 ## 4. 读配置
 
 ```text
-code/sim2026/params/sim_nav2_params_2026.yaml
-code/cod26_sim/config/mid360_sim.yaml
-code/cod26_sim/config/sim_singlenav2_params.yaml
-code/livox_ws/MID360s_config.example.json
+envs/sim_tools/sim2026/params/sim_nav2_params_2026_article.yaml
+envs/sim_tools/pointlio_sim/config/mid360_sim.yaml
+envs/sim_tools/pointlio_sim/config/sim_singlenav2_params.yaml
+snapshots/mid360s_driver/MID360s_config.example.json
 ```
 
 重点：

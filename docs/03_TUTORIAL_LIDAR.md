@@ -194,5 +194,5 @@ ros2 launch livox_ros_driver2 msg_MID360s_launch.py
 因为 FAST-LIO 配置使用 Livox `CustomMsg`。详见：
 
 ```text
-docs/TUTORIAL_MAPPING.md
+docs/04_TUTORIAL_MAPPING.md
 ```

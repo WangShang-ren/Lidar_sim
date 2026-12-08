@@ -30,16 +30,19 @@ RMUL 2026 3v3 导航仿真、真实 MID-360S 雷达、FAST-LIO / Point-LIO 和�
 
 ## 教学文档
 
-从 [教学文档总目录](docs/TUTORIAL_INDEX.md) 开始。
+从 [教学文档总目录](docs/00_TUTORIAL_INDEX.md) 开始。
 
-- [虚拟仿真：FAST-LIO](docs/TUTORIAL_SIM_FASTLIO.md)
-- [虚拟仿真：Point-LIO](docs/TUTORIAL_SIM_POINTLIO.md)
-- [真实 MID-360S 雷达](docs/TUTORIAL_LIDAR.md)
-- [真实雷达建图](docs/TUTORIAL_MAPPING.md)
-- [LIO 调参](docs/TUTORIAL_LIO_TUNE.md)
-- [串口协议与 COD 代码](docs/TUTORIAL_SERIAL.md)
-- [迁移到另一台机器](docs/TUTORIAL_MIGRATION.md)
-- [常见问题](docs/TROUBLESHOOTING.md)
+- [虚拟仿真：FAST-LIO](docs/01_TUTORIAL_SIM_FASTLIO.md)
+- [虚拟仿真：Point-LIO](docs/02_TUTORIAL_SIM_POINTLIO.md)
+- [真实 MID-360S 雷达](docs/03_TUTORIAL_LIDAR.md)
+- [真实雷达建图](docs/04_TUTORIAL_MAPPING.md)
+- [LIO 调参](docs/05_TUTORIAL_LIO_TUNE.md)
+- [常见问题](docs/07_TROUBLESHOOTING.md)
+- [串口协议与 COD 代码](docs/11_TUTORIAL_SERIAL.md)
+- [录制 MID-360S 数据集](docs/12_TUTORIAL_RECORDING.md)
+- [算法集成与对比](docs/13_TUTORIAL_ALGORITHMS.md)
+- [移动层：COD MPPI 方案](docs/14_TUTORIAL_MOVEMENT_MPPI.md)
+- [迁移到另一台机器](docs/15_TUTORIAL_MIGRATION.md)
 
 已验证：
 
@@ -62,7 +65,9 @@ rm_sim/
 │   ├── pointlio/                # Point-LIO 算法
 │   ├── sim_tools/               # Gazebo、worlds、maps、pcd2pgm、定位、sim 编排
 │   ├── nav_2026/                # Nav2 launch/params/plugins
-│   └── rqt_ui/                  # rqt_lio_tune 构建环境
+│   ├── rqt_ui/                  # rqt_lio_tune 构建环境
+│   ├── kiss_icp/                # KISS-ICP 对比工作区
+│   └── glim/                    # GLIM 对比工作区
 ├── third_party/                 # Livox-SDK2 / ros_deps，git 忽略
 ├── scripts/                     # 统一入口
 │   ├── menu.sh
@@ -74,13 +79,27 @@ rm_sim/
 │   ├── go_pointlio_2026.sh
 │   ├── run_lio_tune.sh
 │   ├── run_lio_tune_gui.sh
+│   ├── run_fastlio_bag.sh
+│   ├── run_pointlio_bag.sh
 │   ├── build_all.sh
+│   ├── build_algorithms.sh
+│   ├── build_kiss_icp.sh
+│   ├── build_glim.sh
+│   ├── build_dlio.sh
 │   ├── check_env.sh
+│   ├── check_algorithms.sh
 │   ├── install_deps.sh
 │   ├── install_desktop.sh
 │   ├── make_migration_bundle.sh
+│   ├── record_mid360s.sh
+│   ├── record_mid360s_dual.sh
+│   ├── fetch_algorithms.sh
+│   ├── run_kiss_icp.sh
+│   ├── run_glim.sh
+│   ├── run_dlio.sh
+│   ├── run_algorithm.sh
 │   └── rewrite_paths.sh
-├── code/                        # GitHub 可见的入口/配置快照
+├── snapshots/                   # 供代码阅读的历史快照；日常启动用 scripts/，运行配置见 envs/
 ├── tools/lio_tune/              # 自研 LIO 调参工具源码
 ├── assets/                      # 地图 / 场地 STL
 ├── media/                       # 截图 / 压缩视频
@@ -92,12 +111,14 @@ rm_sim/
 
 | 环境 | 主要包 | 作用 |
 |---|---|---|
-| `envs/livox_mid360s` | `livox_ros_driver2` | 连接真实 MID-360S，发布 PointCloud2/IMU |
+| `envs/livox_mid360s` | `livox_ros_driver2`、`livox_bridge` | 连接真实 MID-360S，发布 CustomMsg/PointCloud2 和 IMU |
 | `envs/fastlio` | `fast_lio` | FAST-LIO 里程计 |
 | `envs/pointlio` | `small_point_lio` | Point-LIO 里程计 |
 | `envs/sim_tools` | `pb_rm_simulation`、`ros2_livox_simulation`、`pcd2pgm`、`ndt_omp_ros2`、`small_gicp_relocalization`、`lidar_localization_ros2`、`patchworkpp`、`sim2026`、`pointlio_sim` | Gazebo 仿真和地图工具 |
 | `envs/nav_2026` | `nav_bringup`、`cod_bringup`、Nav2 插件、`pointcloud_to_laserscan`、`fake_vel_transform`、`cpp_lidar_filter` | Nav2 导航 |
 | `envs/rqt_ui` | `rqt_lio_tune` | rqt 调参插件 |
+| `envs/kiss_icp` | `kiss_icp` | KISS-ICP 对比基线 |
+| `envs/glim` | `glim`、`glim_ros` | GLIM 全局一致建图对比 |
 
 ### 依赖关系
 
@@ -111,6 +132,8 @@ sim_tools
   └── nav_2026
 
 rqt_ui 独立
+kiss_icp 独立
+glim 依赖本地 GTSAM / gtsam_points
 ```
 
 ---
@@ -218,6 +241,18 @@ ping -c 3 192.168.1.137
 
 ### FAST-LIO 2026 仿真
 
+移动层默认使用 COD RM2026 的 MPPI 方案：
+
+```text
+MPPI + GoalApproachController + PositionGoalChecker + STVL
+```
+
+配置：
+
+```text
+envs/sim_tools/sim2026/params/sim_nav2_params_2026_article.yaml
+```
+
 ```bash
 /home/shaun/static/Mtools/rm_sim/scripts/run_fastlio_2026.sh
 ```
@@ -238,6 +273,24 @@ ping -c 3 192.168.1.137
 
 ```bash
 /home/shaun/static/Mtools/rm_sim/scripts/go_pointlio_2026.sh 4.6 -5.5 0
+```
+
+### 数据录制与算法对比
+
+```bash
+# 推荐：一次采集同时得到 CustomMsg + PointCloud2
+scripts/record_mid360s_dual.sh --start-driver
+
+# 录制时同时用 RViz 看实时点云
+scripts/record_mid360s_dual.sh --start-driver --rviz
+
+# 只录一种格式
+scripts/record_mid360s.sh --mode custom --start-driver
+scripts/record_mid360s.sh --mode pointcloud2 --start-driver
+
+# 构建新增算法
+scripts/build_algorithms.sh
+scripts/check_algorithms.sh
 ```
 
 ### LIO 调参
@@ -376,7 +429,7 @@ ros2 run tf2_ros tf2_echo world livox_frame
 配置文件：
 
 ```text
-code/livox_ws/livox_pointcloud.rviz
+envs/livox_mid360s/livox_pointcloud.rviz
 ```
 
 关键设置：
@@ -469,14 +522,26 @@ ros2 service call /map_save std_srvs/srv/Trigger
 ## 10. 文档
 
 ```text
-docs/WORKSPACES.md    # meta workspace 分层
-docs/CODE_GUIDE.md    # 代码阅读路线
-docs/TF_AND_RVIZ.md   # TF 和 PointCloud2
-docs/TUTORIAL_SERIAL.md # 串口协议与 COD 代码
-docs/TUTORIAL_MIGRATION.md # 迁移到另一台机器
-docs/SLAM_QA.md       # 老师问题准备
-docs/CHANGES.md       # 修改记录
-docs/THIRD_PARTY.md   # 第三方来源
+docs/00_TUTORIAL_INDEX.md        # 教学文档总目录
+docs/01_TUTORIAL_SIM_FASTLIO.md  # 虚拟仿真：FAST-LIO
+docs/02_TUTORIAL_SIM_POINTLIO.md # 虚拟仿真：Point-LIO
+docs/03_TUTORIAL_LIDAR.md        # 真实 MID-360S 雷达
+docs/04_TUTORIAL_MAPPING.md      # 真实雷达建图
+docs/05_TUTORIAL_LIO_TUNE.md     # LIO 调参
+docs/06_TF_AND_RVIZ.md           # TF 和 PointCloud2
+docs/07_TROUBLESHOOTING.md       # 常见问题
+docs/08_CODE_GUIDE.md            # 代码阅读路线
+docs/09_WORKSPACES.md            # meta workspace 分层
+docs/10_SLAM_QA.md               # 老师问题准备
+docs/11_TUTORIAL_SERIAL.md       # 串口协议与 COD 代码
+docs/12_TUTORIAL_RECORDING.md    # MID-360S 数据录制
+docs/13_TUTORIAL_ALGORITHMS.md   # 算法集成与对比
+docs/14_TUTORIAL_MOVEMENT_MPPI.md # MPPI 移动控制
+docs/15_TUTORIAL_MIGRATION.md    # 迁移到另一台机器
+docs/16_CHANGES.md               # 修改记录
+docs/17_THIRD_PARTY.md           # 第三方来源
+docs/18_仿真FASTLIO.md           # 早期 FAST-LIO 仿真教程
+docs/19_RMUL2026_Lidar项目总结.docx # 项目总结
 ```
 
 ---

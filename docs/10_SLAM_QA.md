@@ -9,10 +9,10 @@
 
 | 模块                                         | 作用                          | 关键点                           |
 | ------------------------------------------ | --------------------------- | ----------------------------- |
-| `code/sim2026/run_sim_2026.sh`             | 启动 Gazebo + FAST-LIO + Nav2 | 启动顺序、`use_sim_time`、map/odom 对齐 |
+| `envs/sim_tools/sim2026/run_sim_2026.sh` | 启动 Gazebo + FAST-LIO + Nav2 | 启动顺序、`use_sim_time`、map/odom 对齐 |
 | `simulation` / `gazebo_rmul2026_cod.launch.py` | 加载 2026 world 和机器人          | `gzserver`、spawn 位置、TF        |
 | `sim_lio_only_2026.launch.py`              | FAST-LIO + `/scan`          | 不重复发布 `map->odom`，由脚本统一发布     |
-| `code/cod26_sim/run_cod26_sim.sh`          | Point-LIO + Nav2            | Point-LIO 配置、速度 relay、TF      |
+| `envs/sim_tools/pointlio_sim/run_cod26_sim.sh` | Point-LIO + Nav2 | Point-LIO 配置、速度 relay、TF |
 | `livox_timebase_fix.py`                    | 修正 Gazebo Livox 时间戳         | `timebase` 与 header stamp     |
 | `tools/lio_tune/lio_tune.py`               | 改 YAML + 重启 LIO             | 备份、参数类型、节点名、sim/real          |
 | `lio_tuner_gui.py` / rqt 插件                | GUI 包装                      | 只负责启动和调用核心逻辑                  |
